@@ -1,0 +1,175 @@
+{
+  "model_results": {
+    "DecisionTree (Production)": {
+      "P@20": 0.95,
+      "Precision": 1.0,
+      "Recall": 0.95,
+      "ROC-AUC": 0.975
+    },
+    "RandomForest (Ceiling Ref)": {
+      "P@20": 1.0,
+      "Precision": 1.0,
+      "Recall": 1.0,
+      "ROC-AUC": 1.0
+    },
+    "RuleBaseline_v2 (7 rules)": {
+      "P@20": 0.7,
+      "Precision": 0.22,
+      "Recall": 1.0,
+      "ROC-AUC": 0.931
+    },
+    "RuleBaseline_v1 (4 rules)": {
+      "P@20": 0.6,
+      "Precision": 0.538,
+      "Recall": 0.7,
+      "ROC-AUC": 0.817
+    },
+    "GraphOnlyBaseline": {
+      "P@20": 0.45,
+      "Precision": 0.409,
+      "Recall": 0.45,
+      "ROC-AUC": 0.599
+    },
+    "RandomBaseline": {
+      "P@20": 0.05,
+      "Precision": "-",
+      "Recall": "-",
+      "ROC-AUC": "-"
+    }
+  },
+  "tier_recall": {
+    "easy": 1.0,
+    "medium": 0.8,
+    "hard": 1.0,
+    "stealth": 1.0
+  },
+  "ablation": [
+    {
+      "stage": "graph_only",
+      "n_features": 7,
+      "P@20": 0.85,
+      "Recall": 1.0
+    },
+    {
+      "stage": "graph_plus_time",
+      "n_features": 12,
+      "P@20": 0.95,
+      "Recall": 1.0
+    },
+    {
+      "stage": "graph_plus_time_plus_structuring",
+      "n_features": 15,
+      "P@20": 0.9,
+      "Recall": 0.95
+    },
+    {
+      "stage": "full_model",
+      "n_features": 24,
+      "P@20": 0.95,
+      "Recall": 0.95
+    }
+  ],
+  "decoy_fp": {
+    "shared-phone": {
+      "n_test": 4,
+      "false_positives": 0,
+      "fp_rate": 0.0
+    },
+    "shop": {
+      "n_test": 1,
+      "false_positives": 0,
+      "fp_rate": 0.0
+    },
+    "family": {
+      "n_test": 5,
+      "false_positives": 0,
+      "fp_rate": 0.0
+    },
+    "employer": {
+      "n_test": 1,
+      "false_positives": 0,
+      "fp_rate": 0.0
+    },
+    "overall_negative_fp_rate": 0.0
+  },
+  "time_to_detection": [
+    {
+      "tier": "easy",
+      "median": 3.0,
+      "max": 3.0
+    },
+    {
+      "tier": "hard",
+      "median": 19.0,
+      "max": 19.0
+    },
+    {
+      "tier": "medium",
+      "median": 75.0,
+      "max": 75.0
+    },
+    {
+      "tier": "stealth",
+      "median": 360.0,
+      "max": 360.0
+    }
+  ],
+  "freeze_recommendations": [
+    {
+      "account_id": "ACC0024",
+      "rings_broken": 0,
+      "txns_removed": 17,
+      "betweenness": 0.0065,
+      "freeze_priority": 0.032
+    },
+    {
+      "account_id": "ACC0011",
+      "rings_broken": 0,
+      "txns_removed": 4,
+      "betweenness": 0.0009,
+      "freeze_priority": 0.004
+    }
+  ],
+  "top_rf_features": [
+    {
+      "feature": "out_amount",
+      "importance": 0.1943
+    },
+    {
+      "feature": "in_cycle",
+      "importance": 0.106
+    },
+    {
+      "feature": "cycle_count",
+      "importance": 0.1017
+    },
+    {
+      "feature": "out_degree",
+      "importance": 0.0747
+    },
+    {
+      "feature": "unique_receivers",
+      "importance": 0.0743
+    },
+    {
+      "feature": "is_dormant_hard",
+      "importance": 0.0643
+    },
+    {
+      "feature": "below_10k_count",
+      "importance": 0.0587
+    },
+    {
+      "feature": "ip_shared_count",
+      "importance": 0.0563
+    },
+    {
+      "feature": "dormancy_score",
+      "importance": 0.0553
+    },
+    {
+      "feature": "device_shared_count",
+      "importance": 0.0342
+    }
+  ]
+}
