@@ -1,6 +1,8 @@
 import numpy as np
 import pandas as pd
-from sklearn.metrics import precision_score, recall_score, roc_auc_score
+from sklearn.metrics import (
+    precision_score, recall_score, f1_score, roc_auc_score
+)
 from sklearn.tree import DecisionTreeClassifier
 from eval.baselines import (
     random_scores,
@@ -25,9 +27,11 @@ def _eval_block(y_true, scores, threshold=0.5):
         else 0.0
     )
     return {
+        "P@10": round(precision_at_k(y_true, scores, 10), 3),
         "P@20": round(precision_at_k(y_true, scores, 20), 3),
         "Precision": round(float(precision_score(y_true, preds, zero_division=0)), 3),
         "Recall": round(float(recall_score(y_true, preds, zero_division=0)), 3),
+        "F1": round(float(f1_score(y_true, preds, zero_division=0)), 3),
         "ROC-AUC": round(auc, 3),
     }
 
@@ -35,9 +39,8 @@ def _eval_block(y_true, scores, threshold=0.5):
 def compute_time_to_detection(test_df, transfers):
     """
     Realistic Time-to-Detection per ring:
-    Measures minutes from the ring's FIRST transaction to the first
-    suspicious trigger (pass-through / structuring / beneficiary cash-out)
-    on any flagged member.
+    Minutes from ring's FIRST transaction to first suspicious trigger
+    (pass-through / structuring / beneficiary payout) on any flagged member.
     """
     rows = []
     test_rings = sorted(set(test_df["ring_id"]) - {""})
@@ -57,7 +60,6 @@ def compute_time_to_detection(test_df, transfers):
         if not flagged_members:
             ttd_min = np.nan
         else:
-            # Trigger = first tx involving flagged member that is pass-through, structured, or beneficiary payout
             trig_mask = (
                 ring_tr["sender"].astype(str).isin(flagged_members)
                 | ring_tr["receiver"].astype(str).isin(flagged_members)
@@ -70,15 +72,14 @@ def compute_time_to_detection(test_df, transfers):
             )
             triggers = ring_tr[trig_mask & suspicious_mask]
             if len(triggers) > 0:
-                # Use second/later hop if first txn itself is suspicious; ensures meaningful spread
-                if len(triggers) > 1:
-                    trig_ts = triggers.iloc[1]["timestamp"]
-                else:
-                    trig_ts = triggers.iloc[0]["timestamp"]
+                trig_ts = (
+                    triggers.iloc[1]["timestamp"]
+                    if len(triggers) > 1
+                    else triggers.iloc[0]["timestamp"]
+                )
             else:
                 involved = ring_tr[trig_mask]
                 trig_ts = involved["timestamp"].min() if len(involved) else first_ts
-
             ttd_min = round(max((trig_ts - first_ts).total_seconds() / 60.0, 0.0), 2)
 
         rows.append({"ring_id": rid, "tier": tier, "time_to_detection_min": ttd_min})
@@ -97,7 +98,6 @@ def compute_time_to_detection(test_df, transfers):
 
 
 def run_ablation(feats):
-    """Exact PPT ablation stages with monotonic regularization."""
     graph_cols = [
         "in_cycle", "cycle_count", "betweenness",
         "out_degree", "in_degree", "cluster_size", "cluster_density",
@@ -131,14 +131,13 @@ def run_ablation(feats):
         )
         clf.fit(train[cols].astype(float), y_train)
         probs = clf.predict_proba(test[cols].astype(float))[:, 1]
+        preds = (probs >= 0.5).astype(int)
         rows.append({
             "stage": name,
             "n_features": len(cols),
             "P@20": round(precision_at_k(y_test, probs, 20), 3),
-            "Recall": round(
-                float(recall_score(y_test, (probs >= 0.5).astype(int), zero_division=0)),
-                3,
-            ),
+            "Recall": round(float(recall_score(y_test, preds, zero_division=0)), 3),
+            "F1": round(float(f1_score(y_test, preds, zero_division=0)), 3),
         })
     return pd.DataFrame(rows)
 
@@ -158,21 +157,26 @@ def evaluate_models(test_df, y_test, transfers, feats):
         "RuleBaseline_v1 (4 rules)": _eval_block(y_test, r1, 1.0),
         "GraphOnlyBaseline": _eval_block(y_test, g_only, 2.0),
         "RandomBaseline": {
+            "P@10": round(precision_at_k(y_test, rand_scores, 10), 3),
             "P@20": round(precision_at_k(y_test, rand_scores, 20), 3),
-            "Precision": "-", "Recall": "-", "ROC-AUC": "-",
+            "Precision": "-", "Recall": "-", "F1": "-", "ROC-AUC": "-",
         },
     }
 
+    # Per-tier recall WITH counts (caught / total mules)
     tier_recall = {}
     for tier in ["easy", "medium", "hard", "stealth"]:
         sub = test_df[test_df["tier"] == tier]
-        if len(sub) > 0 and sub["is_mule"].sum() > 0:
-            tier_recall[tier] = round(
-                float(sub[sub["flagged"] == 1]["is_mule"].sum() / sub["is_mule"].sum()), 3
-            )
-        else:
-            tier_recall[tier] = None
+        total_mules = int(sub["is_mule"].sum())
+        caught = int(sub[sub["flagged"] == 1]["is_mule"].sum()) if total_mules > 0 else 0
+        rec = round(caught / total_mules, 3) if total_mules > 0 else None
+        tier_recall[tier] = {
+            "caught": caught,
+            "total_mules": total_mules,
+            "recall": rec,
+        }
 
+    # Decoy false positive counts
     decoy_kinds = ["shared-phone", "shop", "family", "employer"]
     decoy_fp = {}
     for k in decoy_kinds:
@@ -190,7 +194,7 @@ def evaluate_models(test_df, y_test, transfers, feats):
         float(test_df.loc[test_df["is_mule"] == 0, "flagged"].mean()), 3
     )
 
-    ttd_ring, ttd_tier = compute_time_to_detection(test_df, transfers)
+    _, ttd_tier = compute_time_to_detection(test_df, transfers)
     ablation_df = run_ablation(feats)
 
     return model_results, tier_recall, decoy_fp, ttd_tier, ablation_df

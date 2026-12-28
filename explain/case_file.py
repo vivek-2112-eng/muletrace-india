@@ -12,11 +12,11 @@ def build_case_file(row, freeze_df=None, decision_path_text="", confidence="high
     if int(row.get("fast_passthrough_count", 0)) > 0:
         reasons.append(f"⚡ {int(row['fast_passthrough_count'])} fast pass-through(s) under 60 min")
     if int(row.get("is_dormant_hard", 0)) == 1:
-        reasons.append(f"😴 Dormant for {int(row.get('dormant_days', 0))} days then active")
+        reasons.append(f"😴 Dormant for {int(row.get('dormant_days', 0))} days then suddenly active")
     if float(row.get("betweenness", 0)) > 0.01:
         reasons.append(f"🌐 High network centrality (betweenness={float(row['betweenness']):.3f})")
     if int(row.get("beneficiary_fanin_count", 0)) > 0:
-        reasons.append(f"🏦 Shared beneficiary fan-in ({int(row['beneficiary_fanin_count'])} senders converge)")
+        reasons.append(f"🏦 Multiple accounts converge on same beneficiary ({int(row['beneficiary_fanin_count'])} senders)")
     if int(row.get("roundtrip_within_48h", 0)) == 1:
         reasons.append("🔄 Money returned within 48h (round-trip loop)")
 
@@ -37,7 +37,7 @@ def build_case_file(row, freeze_df=None, decision_path_text="", confidence="high
 
     lines += [
         "",
-        "### Network & Behaviour Metrics",
+        "### Key Numbers",
         "| Metric | Value |",
         "|---|---|",
         f"| In-degree / Out-degree | {int(row.get('in_degree', 0))} / {int(row.get('out_degree', 0))} |",
@@ -53,13 +53,13 @@ def build_case_file(row, freeze_df=None, decision_path_text="", confidence="high
         top = freeze_df.iloc[0]
         lines += [
             "",
-            "### 🧊 Freeze Recommendation",
-            f"- **Recommended freeze:** `{top['account_id']}`",
-            f"- **Rings broken:** {int(top['rings_broken'])}  |  **Txns removed:** {int(top['txns_removed'])}",
-            f"- **Freeze priority score:** {float(top['freeze_priority']):.2f}",
+            "### 🛡️ Recommended Action: Hold for Review",
+            f"- **Suggested review hold:** `{top['account_id']}` (temporary review hold pending analyst check)",
+            f"- **Potential rings disrupted:** {int(top['rings_broken'])}  |  **Transfers involving account:** {int(top['txns_removed'])}",
+            f"- **Priority score:** {float(top['freeze_priority']):.2f}",
         ]
 
     lines.append(
-        "\n> ⚠️ **Alert:** *Possibly linked to mule activity — final decision by analyst.*"
+        "\n> ⚠️ **Disclaimer:** *Possibly linked to mule activity based on automated graph + behaviour signals. This is decision support, not an accusation — the final decision rests with the human analyst.*"
     )
     return "\n".join(lines)
