@@ -74,3 +74,154 @@ Explainable Decision Tree (Production) + Random Forest (Black-box ceiling refere
         +--> Ring-Level Zero-Leakage Evaluation (5 baselines + 4-stage ablation + decoy FP + TTD)
         +--> Hold-for-Review Simulator (Before/After ring graph + rings disrupted)
         +--> Plain-English Case Files + Live What-If Simulator (Streamlit + Plotly)
+```
+
+### Dataset & Ring Tiers
+- **455 accounts**, **4,329 transfers**, **11 planted rings** across 4 tiers + **5 beneficiaries** (`BENxxx` / `SBENxxx`).
+- **Zero-leakage split:** Test rings: `E3` (Easy), `M3` (Medium), `H2` (Hard), `S1` (Stealth). Test accounts: 140 (20 mules, 120 negatives).
+
+| Tier | Rings | Pattern | Key Signals |
+|---|---|---|---|
+| **Easy** | 3 (`E1-E3`) | Closed 4-account loop (`A -> B -> C -> D -> A`) | INR 30k-60k, shared device, 2-15 min hops, 5% decay, IMPS |
+| **Medium** | 3 (`M1-M3`) | Loop twice | Structured INR 9,200-9,990 (<10k), 30-180 min hops, UPI |
+| **Hard** | 3 (`H1-H3`) | No loop: fan-in -> hub -> 3 relays -> beneficiary | Dormant ~25 days then active 2.6 hrs, <10k deposits, shared IP, IMPS |
+| **Stealth** | 2 (`S1-S2`) | Slow one-way chain + shared IP | 2-6 hr hops, INR 45k-49k (<50k), NEFT, final hop to `SBEN` |
+
+**Innocent Decoys (must NOT be flagged):** `shared-phone` couples, `shop`, `family`, `employer`/`employee`.
+
+---
+
+## 4. Technology Stack
+
+| Layer | Tools / Libraries |
+|---|---|
+| **Language & Data** | Python 3.10+ (tested on 3.14), pandas, NumPy, Faker (`en_IN`) |
+| **Graph Analytics** | NetworkX (`MultiDiGraph`, `simple_cycles`, `louvain_communities`, `betweenness_centrality`) |
+| **Explainable ML** | scikit-learn (`DecisionTreeClassifier`, `RandomForestClassifier`) |
+| **Dashboard & Visuals** | Streamlit, Plotly (`graph_objects`, `express`) |
+| **API** | FastAPI, Uvicorn |
+| **Deployment & VCS** | Git, GitHub, GitHub Desktop, Streamlit Community Cloud |
+
+---
+
+## 5. Repository Structure
+
+```text
+muletrace-india/
++-- app/
+|   +-- streamlit_app.py      # 5-tab dark cyber-fintech dashboard (v2 UI, no emojis)
+|   +-- api.py                # FastAPI endpoints (/health, /rings, /case/{id}, /freeze)
++-- core/
+|   +-- graph_builder.py      # MultiDiGraph (accounts, devices, IPs, beneficiaries)
+|   +-- windows.py            # 60-min passthrough, 24h velocity, 48h roundtrip
+|   +-- ring_detector.py      # Cycles, hubs, Louvain communities
+|   +-- features.py           # 24 features per account
+|   +-- scorer.py             # Explainable DecisionTree + RF ceiling + plain-English path
+|   +-- dismantle.py          # Hold-for-Review recommendation engine
++-- data/
+|   +-- loader.py             # Enrichment + ring-level zero-leakage split
++-- eval/
+|   +-- baselines.py          # Random, Rule v1/v2, Graph-only baselines
+|   +-- evaluator.py          # Metrics, decoy FP, TTD, 4-stage ablation
+|   +-- results.json          # Saved evaluation output
++-- explain/
+|   +-- case_file.py          # Plain-English case file generator
++-- tests/
+|   +-- smoke_test.py         # End-to-end smoke tests
++-- .streamlit/config.toml    # Dark theme configuration
++-- accounts.csv              # Synthetic accounts (455)
++-- transfers.csv             # Synthetic transfers (4,329)
++-- config.py                 # Paths, thresholds, SEED, 24 FEATURE_COLS
++-- generate_data_v3.py       # Synthetic 4-tier adversarial data generator
++-- requirements.txt          # Dependencies
++-- run_pipeline.py           # One-command backend pipeline + evaluation
+```
+
+---
+
+## 6. How to Run
+
+### Step 1: Install dependencies
+```bash
+python -m pip install -r requirements.txt
+```
+
+### Step 2: Run the full backend pipeline & evaluation
+```bash
+python run_pipeline.py
+```
+Builds the graph, extracts 24 features, trains the explainable Decision Tree, prints model vs baselines, per-tier recall, ablation, decoy false positives, time-to-detection, freeze recommendations, and saves `eval/results.json`.
+
+### Step 3: Launch the 5-Tab Dashboard locally
+```bash
+python -m streamlit run app/streamlit_app.py
+```
+Open `http://localhost:8501` in your browser. (On Windows, using `python -m streamlit` avoids PATH issues.)
+
+### Step 4: Launch the FastAPI service (optional)
+```bash
+uvicorn app.api:app --reload
+```
+Endpoints:
+- `GET /health`
+- `GET /rings`
+- `GET /case/{account_id}`
+- `POST /freeze`
+
+### Step 5: Run smoke tests
+```bash
+python tests/smoke_test.py
+```
+Expected output: `ALL SMOKE TESTS PASSED`.
+
+### Live Demo (Cloud)
+No installation needed - open:
+**https://muletrace-india.streamlit.app**
+
+---
+
+## 7. Requirements
+
+### System Requirements
+- **OS:** Windows 10/11, macOS, or Linux
+- **Python:** 3.10 or newer (prototype tested on Python 3.14)
+- **RAM:** 4 GB minimum (8 GB recommended for smooth Plotly rendering)
+- **Browser:** Chrome, Brave, Edge, or Firefox
+
+### Python Dependencies (`requirements.txt`)
+```txt
+pandas>=2.0.0
+numpy>=1.24.0
+faker>=18.0.0
+networkx>=3.0
+scikit-learn>=1.3.0
+streamlit>=1.28.0
+plotly>=5.17.0
+fastapi>=0.100.0
+uvicorn>=0.23.0
+```
+
+### Data Requirements
+- Uses **100% synthetic data** (`accounts.csv`, `transfers.csv`, no real PII).
+- Can be regenerated anytime with:
+```bash
+python generate_data_v3.py
+```
+
+---
+
+## Limitations & Disclaimer
+
+- **Synthetic data:** Results are measured on synthetic held-out rings; validation on real bank data is required before production deployment.
+- **Cross-bank blind spot:** Single-institution view; cross-bank sharing needs legal/federated infrastructure.
+- **Human-in-the-loop:** Decision support only - alerts read "possibly linked to mule activity" and final action rests with the analyst.
+
+---
+
+## References
+
+- CBI Operation Chakra-V (June 2025) - 8.5 lakh mule accounts, 700+ branches
+- I4C Suspect Registry (30 June 2026) - INR 25,698 crore blocked, 32.08 lakh flagged accounts
+- RBI Master Directions on KYC and fraud risk management; FIU-IND / PMLA CTR and STR provisions
+- Blondel et al. (2008) - Fast unfolding of communities in large networks
+- Breiman et al. (1984) - Classification and Regression Trees
