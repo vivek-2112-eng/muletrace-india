@@ -7,23 +7,79 @@ from config import FEATURE_COLS, SEED
 
 def get_decision_path_text(dt, feature_names, row):
     """
-    Extract human-readable decision path for a single account row.
-    Safe across scikit-learn versions (uses predict_proba on single row).
+    Extract a human-readable, simple-English decision path for one account row.
+    Formats INR amounts, binary flags (Yes/No), and friendly feature names.
     """
+    friendly = {
+        "out_amount": "Money sent out",
+        "in_amount": "Money received",
+        "out_degree": "Outgoing transfers count",
+        "in_degree": "Incoming transfers count",
+        "passthrough_ratio": "Money passed-through ratio (out/in)",
+        "below_10k_count": "Transfers just under INR 10k",
+        "below_high_count": "Transfers just under INR 50k",
+        "structuring_score": "Structuring ratio",
+        "device_shared_count": "Accounts sharing same phone/device",
+        "ip_shared_count": "Accounts sharing same IP",
+        "fast_passthrough_count": "Fast pass-throughs (<60 min)",
+        "is_dormant_hard": "Woke up after long dormancy",
+        "dormancy_score": "Dormant days score",
+        "unique_senders": "Unique senders",
+        "unique_receivers": "Unique receivers",
+        "fan_in_score": "Fan-in hub score",
+        "velocity_score": "Max transfers in 24h",
+        "in_cycle": "Part of a money loop",
+        "cycle_count": "Number of money loops",
+        "betweenness": "Network bridge score (betweenness)",
+        "cluster_size": "Number of accounts in group",
+        "cluster_density": "Group tightness (density)",
+        "beneficiary_fanin_count": "Accounts converging on beneficiary",
+        "roundtrip_within_48h": "Money returned within 48h",
+    }
+
+    binary_feats = {"in_cycle", "is_dormant_hard", "roundtrip_within_48h"}
+    amount_feats = {"out_amount", "in_amount"}
+
+    def fmt_val(fname, v):
+        if fname in amount_feats:
+            return f"INR {int(round(v)):,}"
+        if fname in binary_feats:
+            return "Yes" if v > 0.5 else "No"
+        if abs(v - round(v)) < 1e-6:
+            return str(int(round(v)))
+        return f"{v:.3g}"
+
     tree = dt.tree_
     node = 0
     steps = []
+    step_no = 1
+
     while tree.children_left[node] != tree.children_right[node]:
         feat_idx = tree.feature[node]
         thresh = tree.threshold[node]
         fname = feature_names[feat_idx]
+        label = friendly.get(fname, fname.replace("_", " ").title())
         val = float(row.get(fname, 0.0))
-        if val <= thresh:
-            steps.append(f"{fname} <= {thresh:.4g} (actual={val:.4g})")
-            node = tree.children_left[node]
+
+        val_s = fmt_val(fname, val)
+        thr_s = fmt_val(fname, thresh)
+
+        if fname in binary_feats:
+            if val <= thresh:
+                steps.append(f"{step_no}. {label}: {val_s} (no loop/flag)")
+                node = tree.children_left[node]
+            else:
+                steps.append(f"{step_no}. {label}: {val_s} (triggered)")
+                node = tree.children_right[node]
         else:
-            steps.append(f"{fname} > {thresh:.4g} (actual={val:.4g})")
-            node = tree.children_right[node]
+            if val <= thresh:
+                steps.append(f"{step_no}. {label}: {val_s} (below/equal to {thr_s})")
+                node = tree.children_left[node]
+            else:
+                steps.append(f"{step_no}. {label}: {val_s} (above {thr_s})")
+                node = tree.children_right[node]
+        step_no += 1
+
     leaf_samples = int(tree.n_node_samples[node])
 
     X_one = pd.DataFrame([{c: float(row.get(c, 0.0)) for c in feature_names}])
