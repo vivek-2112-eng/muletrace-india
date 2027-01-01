@@ -1,72 +1,104 @@
 {
   "model_results": {
     "DecisionTree (Production)": {
+      "P@10": 1.0,
       "P@20": 0.95,
       "Precision": 1.0,
       "Recall": 0.95,
+      "F1": 0.974,
       "ROC-AUC": 0.975
     },
     "RandomForest (Ceiling Ref)": {
+      "P@10": 1.0,
       "P@20": 1.0,
       "Precision": 1.0,
       "Recall": 1.0,
+      "F1": 1.0,
       "ROC-AUC": 1.0
     },
     "RuleBaseline_v2 (7 rules)": {
+      "P@10": 0.9,
       "P@20": 0.7,
       "Precision": 0.22,
       "Recall": 1.0,
+      "F1": 0.36,
       "ROC-AUC": 0.931
     },
     "RuleBaseline_v1 (4 rules)": {
+      "P@10": 0.9,
       "P@20": 0.6,
       "Precision": 0.538,
       "Recall": 0.7,
+      "F1": 0.609,
       "ROC-AUC": 0.817
     },
     "GraphOnlyBaseline": {
+      "P@10": 0.9,
       "P@20": 0.45,
       "Precision": 0.409,
       "Recall": 0.45,
+      "F1": 0.429,
       "ROC-AUC": 0.599
     },
     "RandomBaseline": {
+      "P@10": 0.1,
       "P@20": 0.05,
       "Precision": "-",
       "Recall": "-",
+      "F1": "-",
       "ROC-AUC": "-"
     }
   },
   "tier_recall": {
-    "easy": 1.0,
-    "medium": 0.8,
-    "hard": 1.0,
-    "stealth": 1.0
+    "easy": {
+      "caught": 4,
+      "total_mules": 4,
+      "recall": 1.0
+    },
+    "medium": {
+      "caught": 4,
+      "total_mules": 5,
+      "recall": 0.8
+    },
+    "hard": {
+      "caught": 5,
+      "total_mules": 5,
+      "recall": 1.0
+    },
+    "stealth": {
+      "caught": 6,
+      "total_mules": 6,
+      "recall": 1.0
+    }
   },
   "ablation": [
     {
       "stage": "graph_only",
       "n_features": 7,
       "P@20": 0.85,
-      "Recall": 1.0
+      "Recall": 1.0,
+      "F1": 0.93
     },
     {
       "stage": "graph_plus_time",
       "n_features": 12,
       "P@20": 0.95,
-      "Recall": 1.0
+      "Recall": 1.0,
+      "F1": 0.976
     },
     {
       "stage": "graph_plus_time_plus_structuring",
       "n_features": 15,
       "P@20": 0.9,
-      "Recall": 0.95
+      "Recall": 0.95,
+      "F1": 0.927
     },
     {
       "stage": "full_model",
       "n_features": 24,
       "P@20": 0.95,
-      "Recall": 0.95
+      "Recall": 0.95,
+      "F1": 0.974
     }
   ],
   "decoy_fp": {
