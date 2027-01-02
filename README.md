@@ -210,6 +210,43 @@ python generate_data_v3.py
 
 ---
 
+## 8. Glossary — Feature Importance Keywords & Evaluation Metrics
+
+### A. Top 10 Feature Importance Keywords (from the Dashboard Bar Chart)
+
+These are the 10 strongest clues the model uses to rank and flag accounts (shown in **Model & Evaluation -> Top 10 feature importances**):
+
+| Keyword | Simple Meaning | Why It Matters |
+|---|---|---|
+| `out_amount` | **Total money sent out** by the account (in INR). | High outflow crossed the top Decision Tree split (> INR 40,222); distinguishes active mule accounts from quiet normal ones. |
+| `in_cycle` | **Part of a money loop (Yes/No: 1 or 0).** | A closed loop (`A -> B -> C -> D -> A`) is one of the strongest signs of layering stolen money. |
+| `cycle_count` | **How many distinct money loops** this account participates in. | Accounts in multiple loops are core repeat offenders / coordinators. |
+| `out_degree` | **Number of outgoing transfers** sent by this account. | Shows how much money movement it originates. |
+| `unique_receivers` | **Number of different accounts** it sent money to. | Splitting money to many receivers mimics fan-out laundering and normal business payouts. |
+| `is_dormant_hard` | **Woke up after long dormancy (Yes/No: 1 or 0).** | Hard/Stealth accounts slept for 15-25 days and suddenly became active—classic mule reactivation. |
+| `below_10k_count` | **Number of outgoing transfers just under INR 10,000** (INR 8,000-9,999). | Shows deliberate **structuring** to avoid triggering standard bank reporting rules. |
+| `ip_shared_count` | **Number of accounts sharing the same IP address.** | Multiple "different" accounts using the exact same internet connection is a strong device/IP linking clue (seen in Hard and Stealth rings). |
+| `dormancy_score` | **Normalized dormancy length** (`dormant_days / 30`). | Higher value = stayed silent longer before suddenly moving money. |
+| `device_shared_count` | **Number of accounts sharing the same phone/device ID.** | Shared device links mule rings that may look unrelated by bank account alone. |
+
+### B. Evaluation Metrics & Baselines (from the Model vs Baselines Table)
+
+| Term | Simple Meaning |
+|---|---|
+| **DecisionTree (Production)** | Our actual explainable production model (`if/else` rules readable by humans). |
+| **RandomForest (Black-box ceiling ref)** | Complex 200-tree model shown ONLY as the upper accuracy limit; not used for real alerts. |
+| **RuleBaseline_v2 (7 rules)** | Strong traditional bank rules (amount, degree, device, structuring, velocity, dormancy, passthrough). Fails on Precision (`0.220`) due to false alarms. |
+| **RuleBaseline_v1 (4 rules)** | Simple 4-rule bank baseline. |
+| **GraphOnlyBaseline** | Baseline using only graph shape (cycles/degree/betweenness), ignoring time and structuring. |
+| **RandomBaseline** | Coin-flip random guessing. |
+| **P@10 / P@20** | **Precision at Top 10 / Top 20 alerts:** if investigators only check the highest-risk 10 or 20 accounts, what fraction are real mules? (`P@20 = 0.950` means 19 of top 20 are real mules). |
+| **Precision** | **Accuracy of accusations:** out of all flagged accounts, what fraction are actually mules? (`1.000` = zero false accusations on test set). |
+| **Recall** | **Catch rate:** out of all real mules in the held-out test rings, what fraction did we catch? (`0.950` = 19/20 caught). |
+| **F1** | Balanced single score combining Precision and Recall (`0` to `1`, higher is better). |
+| **ROC-AUC** | Overall ability to separate mules from normal accounts (`0.5` = random guessing, `1.0` = perfect). Our explainable tree gets `0.975` vs `1.000` black-box ceiling. |
+
+---
+
 ## Limitations & Disclaimer
 
 - **Synthetic data:** Results are measured on synthetic held-out rings; validation on real bank data is required before production deployment.
